@@ -15,6 +15,7 @@ import { useCartStore } from "@/stores/cart";
 import { regionMeta, tradeMeta } from "@/lib/product-labels";
 import { MARKETPLACE_COUNTRIES } from "@/lib/countries";
 import { MAX_MARKETPLACE_BRANDS } from "@/lib/marketplace-limits";
+import { useCurrentUser } from "@/components/ui/user-menu";
 import { useRegion } from "@/lib/providers/region-provider";
 import { convertSync } from "@/lib/currency/formatter";
 import { getSupportedCurrencies } from "@/lib/currency/converter";
@@ -1611,6 +1612,11 @@ export function MarketplaceClient({
   const productCountForDisplay = totalProductCount ?? displayProducts.length;
 
   const totalPages = Math.max(1, Math.ceil(productCountForDisplay / pageSize));
+  // Signed-out visitors get the first page only; the proxy redirects deeper
+  // requests to login (needsAccountForListing). Resolved client-side so the
+  // server HTML stays identical for every anonymous visitor (edge-cacheable).
+  const { user, loading: userLoading } = useCurrentUser();
+  const signInForMoreHref = `/auth/login?redirect=${encodeURIComponent(pageHrefFor(2))}`;
   // Windowed page list: first, last, current ± 1, with "…" filling gaps —
   // keeps the control usable even when totalPages is in the hundreds.
   const paginationItems = useMemo(() => {
@@ -2064,8 +2070,28 @@ export function MarketplaceClient({
                 </div>
               )}
 
+              {/* Signed out: first page only, with a way to keep going. */}
+              {totalPages > 1 && !userLoading && !user && (
+                <div className="mt-10 flex flex-col items-center gap-3 text-center">
+                  <p className="text-sm text-[var(--text-secondary)]">
+                    {t("signInForMore", {
+                      shown: displayProducts.length,
+                      total: productCountForDisplay,
+                    })}
+                  </p>
+                  <Link
+                    href={signInForMoreHref}
+                    prefetch={false}
+                    rel="nofollow"
+                    className="px-5 h-10 rounded-lg inline-flex items-center justify-center text-sm font-medium bg-[var(--amber)] text-[var(--obsidian)] hover:opacity-90 transition-opacity"
+                  >
+                    {t("signInForMoreCta")}
+                  </Link>
+                </div>
+              )}
+
               {/* Pagination */}
-              {totalPages > 1 && (
+              {totalPages > 1 && !userLoading && user && (
                 <div className="mt-10 flex items-center justify-center gap-2">
                   <Link
                     href={pageHrefFor(currentPage - 1)}

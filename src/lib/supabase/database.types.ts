@@ -5413,6 +5413,78 @@ export type Database = {
           },
         ]
       }
+      mail_triage_items: {
+        Row: {
+          category: string
+          acted_by: string | null
+          created_at: string
+          draft_body: string | null
+          draft_subject: string | null
+          edit_prompt_message_id: number | null
+          email_message_id: string
+          filed_to: string | null
+          id: string
+          mailbox_id: string
+          sent_email_message_id: string | null
+          status: string
+          summary: string | null
+          telegram_chat_id: string | null
+          telegram_message_id: number | null
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          acted_by?: string | null
+          created_at?: string
+          draft_body?: string | null
+          draft_subject?: string | null
+          edit_prompt_message_id?: number | null
+          email_message_id: string
+          filed_to?: string | null
+          id?: string
+          mailbox_id: string
+          sent_email_message_id?: string | null
+          status?: string
+          summary?: string | null
+          telegram_chat_id?: string | null
+          telegram_message_id?: number | null
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          acted_by?: string | null
+          created_at?: string
+          draft_body?: string | null
+          draft_subject?: string | null
+          edit_prompt_message_id?: number | null
+          email_message_id?: string
+          filed_to?: string | null
+          id?: string
+          mailbox_id?: string
+          sent_email_message_id?: string | null
+          status?: string
+          summary?: string | null
+          telegram_chat_id?: string | null
+          telegram_message_id?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mail_triage_items_email_message_id_fkey"
+            columns: ["email_message_id"]
+            isOneToOne: true
+            referencedRelation: "email_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mail_triage_items_mailbox_id_fkey"
+            columns: ["mailbox_id"]
+            isOneToOne: false
+            referencedRelation: "mailboxes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mailbox_sync_state: {
         Row: {
           folder: string
@@ -5453,6 +5525,7 @@ export type Database = {
           auto_reply_template_id: string | null
           created_at: string
           credential_ref: string
+          daily_triage: boolean
           display_name: string
           id: string
           imap_host: string
@@ -5474,6 +5547,7 @@ export type Database = {
           auto_reply_template_id?: string | null
           created_at?: string
           credential_ref: string
+          daily_triage?: boolean
           display_name: string
           id?: string
           imap_host?: string
@@ -5495,6 +5569,7 @@ export type Database = {
           auto_reply_template_id?: string | null
           created_at?: string
           credential_ref?: string
+          daily_triage?: boolean
           display_name?: string
           id?: string
           imap_host?: string

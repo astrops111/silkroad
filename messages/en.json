@@ -338,7 +338,9 @@
       "sortPriceHighLow": "Price: High to Low",
       "sortNewest": "Newest",
       "sortMostPopular": "Most Popular",
-      "perPageLabel": "Show:"
+      "perPageLabel": "Show:",
+      "signInForMore": "You're viewing the first {shown} of {total} products. Sign in to browse the full catalogue.",
+      "signInForMoreCta": "Sign in to see more"
     },
     "howItWorks": {
       "eyebrow": "How Silk Road Africa Works",

@@ -273,8 +273,9 @@ async function insertMessage(
 
     // Telegram ops push — only for fresh mail, so a first-sync backfill of
     // old messages doesn't flood the chat. Never throws, no-ops unconfigured.
+    // Mailboxes on the weekday AI triage (it@) get one daily summary instead.
     const ageMs = parsed.date ? Date.now() - parsed.date.getTime() : 0;
-    if (ageMs < 48 * 3600 * 1000) {
+    if (ageMs < 48 * 3600 * 1000 && !mailbox.daily_triage) {
       const fromName = parsed.from?.value?.[0]?.name;
       const snippet = textBody ? textBody.replace(/\s+/g, " ").trim().slice(0, 300) : "";
       await sendTelegramNotification(

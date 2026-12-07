@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
-import { MAX_MARKETPLACE_BRANDS, parseBrandParam } from "@/lib/marketplace-limits";
+import {
+  MAX_MARKETPLACE_BRANDS,
+  needsAccountForListing,
+  parseBrandParam,
+} from "@/lib/marketplace-limits";
 
 const publicRoutes = [
   "/",
@@ -243,6 +247,14 @@ export async function proxy(request: NextRequest) {
     });
   }
 
+  // Page 2+ (or an oversized page) of the listing is for signed-in visitors
+  // only — see needsAccountForListing. Decided before the prefetch
+  // pass-through below, which skips the session lookup and would otherwise
+  // render the deep page for anyone sending a prefetch header.
+  const isDeepListing =
+    request.nextUrl.pathname === "/marketplace" &&
+    needsAccountForListing(request.nextUrl.searchParams);
+
   // Router prefetches skip session refresh / auth redirects (same behaviour
   // the matcher's former `missing` clause provided, now applied after the
   // UA block).
@@ -250,6 +262,15 @@ export async function proxy(request: NextRequest) {
     request.headers.has("next-router-prefetch") ||
     request.headers.get("purpose") === "prefetch"
   ) {
+    // No session lookup here, so no way to tell who is asking: answer a deep
+    // listing prefetch with nothing. The real navigation that follows a
+    // click goes through the auth check below.
+    if (isDeepListing) {
+      return new NextResponse(null, {
+        status: 204,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     return NextResponse.next();
   }
 
@@ -285,6 +306,23 @@ export async function proxy(request: NextRequest) {
     return redirect;
   }
 
+  if (!user && isDeepListing) {
+    // Send them back to the exact listing page after sign-in. `_rsc` is the
+    // router's fetch marker, not part of the page address.
+    const target = new URLSearchParams(request.nextUrl.searchParams);
+    target.delete("_rsc");
+    const qs = target.toString();
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/login";
+    url.search = "";
+    url.searchParams.set("redirect", qs ? `${pathname}?${qs}` : pathname);
+    const redirect = NextResponse.redirect(url);
+    redirect.headers.set("Cache-Control", "no-store");
+    redirect.headers.set("X-Robots-Tag", "noindex");
+    if (csp) redirect.headers.set("Content-Security-Policy", csp);
+    return redirect;
+  }
+
   if (!user && !isPublicRoute(pathname)) {
     // fetch() callers can't use a login redirect — they'd follow it and choke
     // on the login page HTML (or, with upgrade-insecure-requests, an SSL
@@ -306,7 +344,40 @@ export async function proxy(request: NextRequest) {
   }
 
   if (csp) supabaseResponse.headers.set("Content-Security-Policy", csp);
+  if (!user && isEdgeCacheableFirstPage(request, supabaseResponse)) {
+    // Read by Cloudflare only (browsers keep the page's no-store
+    // Cache-Control). The zone's cache rule "Edge-cache anonymous first
+    // pages" respects this header and bypasses NEXT_LOCALE / RSC / prefetch
+    // requests. These pages render only from cookieless, already-cached
+    // queries and resolve the visitor client-side (/api/me), so one copy
+    // serves every default-language visitor. The cached copy carries one
+    // CSP nonce for its lifetime — the cost of caching nonce-protected HTML.
+    supabaseResponse.headers.set(
+      "Cloudflare-CDN-Cache-Control",
+      `max-age=${EDGE_CACHE_SECONDS}`
+    );
+  }
   return supabaseResponse;
+}
+
+const EDGE_CACHE_SECONDS = 300;
+const EDGE_CACHEABLE_PATHS = new Set(["/", "/marketplace"]);
+
+/**
+ * A signed-out, default-language, plain page view of the home page or the
+ * first page of a listing: the same HTML for everyone, so Cloudflare may
+ * keep a copy. Anything carrying a cookie change, an alternative locale or a
+ * router fetch is left uncached.
+ */
+function isEdgeCacheableFirstPage(request: NextRequest, response: NextResponse): boolean {
+  if (request.method !== "GET") return false;
+  const { pathname, searchParams } = request.nextUrl;
+  if (!EDGE_CACHEABLE_PATHS.has(pathname)) return false;
+  if (searchParams.has("_rsc") || request.headers.has("rsc")) return false;
+  if (needsAccountForListing(searchParams)) return false;
+  if (request.cookies.has("NEXT_LOCALE")) return false;
+  if (response.headers.has("set-cookie")) return false;
+  return true;
 }
 
 export const config = {
