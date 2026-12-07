@@ -344,7 +344,40 @@ export async function proxy(request: NextRequest) {
   }
 
   if (csp) supabaseResponse.headers.set("Content-Security-Policy", csp);
+  if (!user && isEdgeCacheableFirstPage(request, supabaseResponse)) {
+    // Read by Cloudflare only (browsers keep the page's no-store
+    // Cache-Control). The zone's cache rule "Edge-cache anonymous first
+    // pages" respects this header and bypasses NEXT_LOCALE / RSC / prefetch
+    // requests. These pages render only from cookieless, already-cached
+    // queries and resolve the visitor client-side (/api/me), so one copy
+    // serves every default-language visitor. The cached copy carries one
+    // CSP nonce for its lifetime — the cost of caching nonce-protected HTML.
+    supabaseResponse.headers.set(
+      "Cloudflare-CDN-Cache-Control",
+      `max-age=${EDGE_CACHE_SECONDS}`
+    );
+  }
   return supabaseResponse;
+}
+
+const EDGE_CACHE_SECONDS = 300;
+const EDGE_CACHEABLE_PATHS = new Set(["/", "/marketplace"]);
+
+/**
+ * A signed-out, default-language, plain page view of the home page or the
+ * first page of a listing: the same HTML for everyone, so Cloudflare may
+ * keep a copy. Anything carrying a cookie change, an alternative locale or a
+ * router fetch is left uncached.
+ */
+function isEdgeCacheableFirstPage(request: NextRequest, response: NextResponse): boolean {
+  if (request.method !== "GET") return false;
+  const { pathname, searchParams } = request.nextUrl;
+  if (!EDGE_CACHEABLE_PATHS.has(pathname)) return false;
+  if (searchParams.has("_rsc") || request.headers.has("rsc")) return false;
+  if (needsAccountForListing(searchParams)) return false;
+  if (request.cookies.has("NEXT_LOCALE")) return false;
+  if (response.headers.has("set-cookie")) return false;
+  return true;
 }
 
 export const config = {
