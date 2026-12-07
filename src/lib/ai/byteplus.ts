@@ -2,11 +2,11 @@ import OpenAI from "openai";
 import { aiText, type AiTextOptions } from "./nvidia";
 
 // ============================================================
-// BytePlus ModelArk (ByteDance) — used by the it@ mail triage agent.
+// BytePlus ModelArk (ByteDance) — fallback for the it@ mail triage agent
+// when NVIDIA fails (owner's choice: NVIDIA first, BytePlus second).
 // OpenAI-compatible endpoint. Each model has its own free token quota
 // (500k at sign-up), so BYTEPLUS_MODELS lists several, tried in order:
-// when one fails (quota used up, busy, retired) the next is tried, and
-// NVIDIA (aiText) is the last resort.
+// when one fails (quota used up, busy, retired) the next is tried.
 //
 //   BYTEPLUS_API_KEY   ModelArk API key
 //   BYTEPLUS_MODELS    comma list, e.g. "seed-2-0-lite-260228,seed-1-6-flash-250715"
@@ -23,10 +23,24 @@ export function byteplusModels(): string[] {
 }
 
 /**
- * Text completion for the mail agent: BytePlus models first (thinking off,
- * so the free quota isn't spent on hidden reasoning), then NVIDIA.
+ * Text completion for the mail agent: NVIDIA first (aiText, with its own
+ * model fallbacks), then the BytePlus models (thinking off, so the free
+ * quota isn't spent on hidden reasoning). Throws only when both fail.
  */
 export async function emailAiText(opts: AiTextOptions): Promise<string> {
+  let nvidiaError: unknown = null;
+  try {
+    const text = await aiText(opts);
+    if (text.trim()) return text;
+    console.warn("[ai/email] NVIDIA returned an empty answer — trying BytePlus");
+  } catch (err) {
+    nvidiaError = err;
+    console.warn(
+      "[ai/email] NVIDIA failed — trying BytePlus:",
+      (err instanceof Error ? err.message : String(err)).slice(0, 200)
+    );
+  }
+
   const apiKey = process.env.BYTEPLUS_API_KEY;
   const models = byteplusModels();
 
@@ -63,8 +77,9 @@ export async function emailAiText(opts: AiTextOptions): Promise<string> {
         console.warn(`[byteplus] ${model} failed (${status ?? "no status"}): ${message.slice(0, 200)}`);
       }
     }
-    console.warn("[byteplus] all models failed — falling back to NVIDIA");
+    console.warn("[byteplus] all models failed");
   }
 
-  return aiText(opts);
+  if (nvidiaError) throw nvidiaError;
+  return "";
 }
