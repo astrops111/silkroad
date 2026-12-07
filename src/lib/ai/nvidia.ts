@@ -6,16 +6,17 @@ import OpenAI from "openai";
 // OpenAI-compatible endpoint. API key lives in .env (NVIDIA_API_KEY).
 // ============================================================
 
-export const NVIDIA_MODEL = "deepseek-ai/deepseek-v4-pro";
+export const NVIDIA_MODEL = "moonshotai/kimi-k3.1-pro";
 const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
 
-/** Tried in order when a model is at capacity (503 ResourceExhausted).
- *  v4-pro primary; glm-5.2 secondary (fastest probe on this account, 751ms);
- *  flash last — its shared workers were persistently saturated (2026-07-14). */
+/** Tried in order when a model is at capacity (503/429) or retired (404/410).
+ *  2026-12-07: deepseek-v4-pro, deepseek-v4-flash and glm-5.2 all answer
+ *  410 "reached its end of life". kimi-k3.1-pro was the only probe to answer
+ *  (16s); mistral-large-4 and glm-5.3-flash are kept as fallbacks. */
 export const NVIDIA_FALLBACK_MODELS: string[] = [
   NVIDIA_MODEL,
-  "z-ai/glm-5.2",
-  "deepseek-ai/deepseek-v4-flash",
+  "mistralai/mistral-large-4-1t-a52b",
+  "z-ai/glm-5.3-flash",
 ];
 
 export function nvidiaClient(): OpenAI {
@@ -31,6 +32,9 @@ export function nvidiaClient(): OpenAI {
  *  actual NVIDIA Build billing (the developer tier is credit-based, so these
  *  approximate market rates for the same models). Unknown models cost 0. */
 const MODEL_RATES: Record<string, { inPerM: number; outPerM: number }> = {
+  "moonshotai/kimi-k3.1-pro": { inPerM: 0.6, outPerM: 2.5 },
+  "mistralai/mistral-large-4-1t-a52b": { inPerM: 0.5, outPerM: 1.5 },
+  "z-ai/glm-5.3-flash": { inPerM: 0.1, outPerM: 0.4 },
   "deepseek-ai/deepseek-v4-pro": { inPerM: 0.5, outPerM: 1.5 },
   "deepseek-ai/deepseek-v4-flash": { inPerM: 0.1, outPerM: 0.4 },
   "z-ai/glm-5.2": { inPerM: 0.6, outPerM: 2.2 },
@@ -51,12 +55,22 @@ export async function withModelFallback<T>(fn: (model: string) => Promise<T>): P
     try {
       return await fn(model);
     } catch (err) {
-      if (!isCapacityError(err)) throw err;
+      const retired = isRetiredModelError(err);
+      if (!retired && !isCapacityError(err)) throw err;
       lastErr = err;
-      console.warn(`[nvidia] ${model} at capacity — trying next fallback model`);
+      console.warn(
+        `[nvidia] ${model} ${retired ? "is retired (404/410)" : "at capacity"} — trying next fallback model`
+      );
     }
   }
   throw lastErr;
+}
+
+/** True when NVIDIA no longer serves the model (404 not found / 410 end of life). */
+export function isRetiredModelError(err: unknown): boolean {
+  if ((err as { noFallback?: boolean })?.noFallback) return false;
+  const status = (err as { status?: number })?.status;
+  return status === 404 || status === 410;
 }
 
 /** True when an error is NVIDIA-side congestion (worth telling users to retry).

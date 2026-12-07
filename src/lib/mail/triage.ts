@@ -31,7 +31,7 @@ export type TriageCategory = "respond" | "know" | "fyi" | "noise";
 /** Look back far enough that Monday's run covers the weekend. */
 const LOOKBACK_MS = 4 * 24 * 3600 * 1000;
 const MAX_PER_RUN = 40;
-const AI_BATCH = 20;
+const AI_BATCH = 10;
 const BODY_CHARS = 1500;
 
 /** Folder (under INBOX) each auto-filed category is moved to. */
