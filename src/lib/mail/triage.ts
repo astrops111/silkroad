@@ -21,7 +21,8 @@ import { ImapFlow } from "imapflow";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { createServiceClient } from "@/lib/supabase/server";
-import { aiText } from "@/lib/ai/nvidia";
+// BytePlus ModelArk first (free per-model quota), NVIDIA as fallback.
+import { emailAiText as aiText } from "@/lib/ai/byteplus";
 import {
   sendTelegramMessage,
   telegramApi,
