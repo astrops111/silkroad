@@ -117,3 +117,74 @@ export async function sendTelegramNotification(
     return false;
   }
 }
+
+/**
+ * Raw Bot API call (answerCallbackQuery, editMessageReplyMarkup, …).
+ * Returns the `result` field, or null on any failure — never throws.
+ */
+export async function telegramApi<T = unknown>(
+  method: string,
+  body: Record<string, unknown>
+): Promise<T | null> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return null;
+  try {
+    const res = await fetch(`${TELEGRAM_API}/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; result?: T } | null;
+    if (!res.ok || !json?.ok) {
+      console.error(`[telegram] ${method} failed`, res.status, JSON.stringify(json).slice(0, 300));
+      return null;
+    }
+    return json.result ?? null;
+  } catch (err) {
+    console.error(`[telegram] ${method} error`, err);
+    return null;
+  }
+}
+
+export interface TelegramMessageOptions {
+  chatId?: string;
+  /** Rows of callback buttons (callback_data ≤ 64 bytes). */
+  callbackButtons?: { text: string; data: string }[][];
+  /** Ask the client to reply to this message (used for "edit" prompts). */
+  forceReply?: boolean;
+  replyToMessageId?: number;
+  silent?: boolean;
+}
+
+/**
+ * Like sendTelegramNotification but returns the sent message_id (or null),
+ * and supports callback buttons / force-reply. Never throws.
+ */
+export async function sendTelegramMessage(
+  html: string,
+  options: TelegramMessageOptions = {}
+): Promise<number | null> {
+  const chatId = options.chatId ?? process.env.TELEGRAM_OPS_CHAT_ID;
+  if (!chatId) return null;
+  const replyMarkup = options.callbackButtons
+    ? {
+        inline_keyboard: options.callbackButtons.map((row) =>
+          row.map((b) => ({ text: b.text, callback_data: b.data }))
+        ),
+      }
+    : options.forceReply
+      ? { force_reply: true, selective: true }
+      : undefined;
+  const result = await telegramApi<{ message_id: number }>("sendMessage", {
+    chat_id: chatId,
+    text: truncateHtml(html, 4096),
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+    disable_notification: options.silent === true,
+    ...(options.replyToMessageId
+      ? { reply_parameters: { message_id: options.replyToMessageId, allow_sending_without_reply: true } }
+      : {}),
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+  });
+  return result?.message_id ?? null;
+}
