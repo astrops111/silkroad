@@ -338,7 +338,9 @@
       "sortPriceHighLow": "价格：从高到低",
       "sortNewest": "最新上架",
       "sortMostPopular": "最受欢迎",
-      "perPageLabel": "显示："
+      "perPageLabel": "显示：",
+      "signInForMore": "您正在查看 {total} 件商品中的前 {shown} 件。登录即可浏览完整目录。",
+      "signInForMoreCta": "登录查看更多"
     },
     "howItWorks": {
       "eyebrow": "丝路如何运作",
