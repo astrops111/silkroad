@@ -5416,6 +5416,7 @@ export type Database = {
       mail_triage_items: {
         Row: {
           category: string
+          acted_by: string | null
           created_at: string
           draft_body: string | null
           draft_subject: string | null
@@ -5424,6 +5425,7 @@ export type Database = {
           filed_to: string | null
           id: string
           mailbox_id: string
+          sent_email_message_id: string | null
           status: string
           summary: string | null
           telegram_chat_id: string | null
@@ -5432,6 +5434,7 @@ export type Database = {
         }
         Insert: {
           category: string
+          acted_by?: string | null
           created_at?: string
           draft_body?: string | null
           draft_subject?: string | null
@@ -5440,6 +5443,7 @@ export type Database = {
           filed_to?: string | null
           id?: string
           mailbox_id: string
+          sent_email_message_id?: string | null
           status?: string
           summary?: string | null
           telegram_chat_id?: string | null
@@ -5448,6 +5452,7 @@ export type Database = {
         }
         Update: {
           category?: string
+          acted_by?: string | null
           created_at?: string
           draft_body?: string | null
           draft_subject?: string | null
@@ -5456,6 +5461,7 @@ export type Database = {
           filed_to?: string | null
           id?: string
           mailbox_id?: string
+          sent_email_message_id?: string | null
           status?: string
           summary?: string | null
           telegram_chat_id?: string | null

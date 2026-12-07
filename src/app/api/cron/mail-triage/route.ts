@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { runMailTriage } from "@/lib/mail/triage";
+import { repostAwaitingCards, runMailTriage } from "@/lib/mail/triage";
 import { startJobRun, completeJobRun } from "@/lib/logging/jobs";
 
 // AI classification + IMAP moves for up to 40 messages.
@@ -31,6 +31,12 @@ function verifyCronSecret(authHeader: string | null): boolean {
 export async function GET(request: NextRequest) {
   if (!verifyCronSecret(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // One-off: re-post open draft cards with the current buttons.
+  if (request.nextUrl.searchParams.get("repost") === "1") {
+    const reposted = await repostAwaitingCards();
+    return NextResponse.json({ success: true, reposted });
   }
 
   const jobRunId = await startJobRun({ jobName: "mail-triage", jobType: "api_cron" });
