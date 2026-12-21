@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { supabaseServerFetch } from "./internal-fetch";
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -16,6 +17,7 @@ export async function createClient() {
     url,
     anonKey,
     {
+      global: { fetch: supabaseServerFetch },
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -48,6 +50,7 @@ export function createServiceClient() {
     url,
     serviceKey,
     {
+      global: { fetch: supabaseServerFetch },
       cookies: {
         getAll() {
           return [];

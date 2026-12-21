@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { supabaseServerFetch } from "./internal-fetch";
 
 export async function updateSession(
   request: NextRequest,
@@ -20,6 +21,7 @@ export async function updateSession(
     url || "https://placeholder.supabase.co",
     anonKey || "placeholder",
     {
+      global: { fetch: supabaseServerFetch },
       cookies: {
         getAll() {
           return request.cookies.getAll();
